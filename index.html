@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>薬カレンダー作成フォーム</title>
+</head>
+<body>
+<h2>薬カレンダー作成フォーム（時間固定：7:00/12:00/19:00）</h2>
+
+<form id="medForm">
+  <label>開始日: <input type="date" id="startDate" required></label><br><br>
+  <button type="submit">.ics ファイルを作成</button>
+</form>
+
+<script>
+function pad(num){return num.toString().padStart(2,'0');}
+
+function formatICSDate(dateObj){
+  return dateObj.getUTCFullYear().toString() +
+         pad(dateObj.getUTCMonth()+1) +
+         pad(dateObj.getUTCDate()) + 'T' +
+         pad(dateObj.getUTCHours()) +
+         pad(dateObj.getUTCMinutes()) +
+         pad(dateObj.getUTCSeconds()) + 'Z';
+}
+
+function createEvent(uid, summary, dateStr, hour, minute){
+  let [year, month, day] = dateStr.split('-').map(Number);
+  let start = new Date(Date.UTC(year, month-1, day, hour, minute, 0));
+  let end = new Date(start.getTime() + 5*60*1000); // 5分後
+
+  return `BEGIN:VEVENT
+UID:${uid}@medicscheduler
+DTSTAMP:${formatICSDate(start)}
+DTSTART:${formatICSDate(start)}
+DTEND:${formatICSDate(end)}
+RRULE:FREQ=DAILY;COUNT=7
+SUMMARY:${summary}
+DESCRIPTION:${summary}
+END:VEVENT`;
+}
+
+document.getElementById('medForm').addEventListener('submit', function(e){
+  e.preventDefault();
+
+  const start = document.getElementById('startDate').value;
+  if(!start){alert("開始日を入力してください"); return;}
+
+  let ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//MedicationScheduler//EN\n";
+  ics += createEvent('morning','朝の薬', start, 7, 0) + "\n";
+  ics += createEvent('noon','昼の薬', start, 12, 0) + "\n";
+  ics += createEvent('night','夜の薬', start, 19, 0) + "\n";
+  ics += "END:VCALENDAR";
+
+  const blob = new Blob([ics], {type:'text/calendar'});
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'med_schedule.ics';
+  document.body.appendChild(a);
+  a.click(); // 自動でダウンロード
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  alert(".ics ファイルをダウンロードしました。カレンダーに追加してください。");
+});
+</script>
+</body>
+</html>
